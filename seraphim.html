@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Seraphim – Isaiah 6 Visualization</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at top, rgba(65, 20, 110, 0.55), transparent 32%),
+        radial-gradient(circle at bottom, rgba(255, 150, 70, 0.12), transparent 28%),
+        #000;
+      font-family: Arial, sans-serif;
+    }
+    #info {
+      position: absolute; top: 10px; left: 10px; color: #fff; background: rgba(8, 6, 20, 0.58);
+      padding: 12px 14px; border-radius: 12px; max-width: 300px; z-index: 10;
+      border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 35px rgba(0,0,0,0.35);
+      backdrop-filter: blur(8px);
+    }
+    #controls {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      color: white; background: linear-gradient(135deg, rgba(255,185,100,0.28), rgba(120,140,255,0.24));
+      padding: 12px 24px; border-radius: 999px;
+      z-index: 10; cursor: pointer; user-select: none; border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 18px 35px rgba(0,0,0,0.35); backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body>
+
+<div id="info">
+  <strong>Seraphim (Isaiah 6)</strong><br>
+  Six wings: two cover face, two cover feet, two for flying.<br>
+  "Holy, holy, holy is the LORD Almighty..."<br>
+  Click to play chant & animation
+</div>
+
+<div id="controls">Play Chant + Animation</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/controls/OrbitControls.js';
+
+// ─── Scene Setup ────────────────────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0015);
+scene.fog = new THREE.FogExp2(0x0a0015, 0.0008);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 2000);
+camera.position.set(0, 3.2, 9.5);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function createRadialTexture(innerColor, outerColor) {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, innerColor);
+  gradient.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+  gradient.addColorStop(1, outerColor);
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, size, size);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function createFeatherTexture() {
+  // Elevating into true high-def biological realism
+  const width = 1024;
+  const height = 2048;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+
+  // Clear for genuine edge-masking
+  ctx.clearRect(0, 0, width, height);
+  
+  const midX = width * 0.5;
+  const topY = height * 0.03;
+  const botY = height * 0.96;
+  
+  // Feather envelope width across Y spine
+  function getFeatherWidth(y) {
+    const t = (y - topY) / (botY - topY); // 0.0 at top, 1.0 at bottom
+    if (t < 0 || t > 1) return 0;
+    // Power curve creates a pointed tip smoothing into a wide base, 
+    // Sine gives the round belly, tapering off back to root
+    const curve = Math.sin(t * Math.PI) * Math.pow(1 - t, 0.4) + Math.sin(t * Math.PI * 0.6) * 0.48;
+    return width * 0.43 * curve; 
+  }
+
+  // Render thousands of individual realistic barbs (vanes)
+  const numBarbs = 3500; 
+  
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 0; i < numBarbs; i++) {
+        const t = (i / numBarbs);
+        const y = topY + t * (botY - topY);
+        const wMax = getFeatherWidth(y);
+        
+        if (wMax < 2) continue;
+
+        // Fraying & structural splits for chaotic realism
+        const isSplit = Math.sin(t * 180) > 0.96 || Math.sin(t * 70) > 0.94;
+        const fray = Math.random() > 0.97 ? 0.75 : 1.0;
+        
+        // Add extreme fluff (plumulaceous down) at the very bottom
+        let floatMod = 1.0;
+        let downAngleShift = 0;
+        if (t > 0.82) {
+            floatMod = 0.4 + Math.random() * 0.8;
+            downAngleShift = (Math.random() - 0.5) * 0.7; // chaotic, non-rigid down
+        }
+
+        const barbW = wMax * (isSplit ? 0.85 : 1.0) * fray * floatMod;
+
+        // Orientation of the barb (angle arching outwards)
+        // Top structural angles sharply upwards, middle slightly up, bottom fluffy
+        const baseBarbAngle = 0.2 + (1 - t) * 0.35; 
+        const curveNoise = Math.sin(t * 45) * 0.05;
+        const angle = baseBarbAngle + curveNoise + downAngleShift;
+
+        // Calculate vector offset
+        const dx = side * barbW * Math.cos(angle);
+        const dy = -barbW * Math.sin(angle);
+        
+        const tipX = midX + dx;
+        const tipY = y + dy;
+
+        // Arc control point for bezier curve path
+        const cpX = midX + side * barbW * 0.5 * Math.cos(angle - 0.1);
+        const cpY = y - barbW * 0.5 * Math.sin(angle - 0.1);
+
+        // -- Texturing & Coloring Model --
+        let r = 248, g = 250, b = 252, a = 0.96; // Pure white default base
+
+        // Banding Noise (Simulated natural predatory streaks mapped across)
+        // Uses frequency modulations to cluster dark/brown bars spanning multiple barbs
+        const structuralNoise = Math.sin(t * 36 + side * 0.4 + (barbW / width) * 4.5) 
+                              + Math.cos(t * 85 - (barbW / width) * 8.2);
+                              
+        let isStreak = false;
+        if (structuralNoise > 1.45) {
+            // Intense Black / Charcoal
+            r = 25; g = 23; b = 21; a = 0.92;
+            isStreak = true;
+        } else if (structuralNoise > 0.9) {
+            // Earthy warm brown
+            r = 105; g = 62; b = 38; a = 0.88;
+            isStreak = true;
+        }
+
+        // Occasional injection of highly reflective gold veins mapped to "ooze" heavily
+        // Create organic clumping for the gold veins so they bleed and pool together
+        const goldNoise = Math.sin(t * 32) + Math.cos(t * 80 + side * 1.5);
+        const isGoldVein = (i % 45 === 0) || (i % 45 === 1) || (i % 45 === 2) || (goldNoise > 1.6);
+        const isGoldBleed = !isGoldVein && (goldNoise > 1.35);
+        
+        const grad = ctx.createLinearGradient(midX, y, tipX, tipY);
+        
+        ctx.shadowBlur = 0; // Reset shadow
+        ctx.lineWidth = 0.8 + Math.random() * 2.5; // Default width
+        
+        if (isGoldVein) {
+            // Bright, thick, oozing gold streak from core outwards
+            grad.addColorStop(0, 'rgba(255, 250, 180, 1.0)');
+            grad.addColorStop(0.3, 'rgba(255, 215, 0, 0.95)');
+            grad.addColorStop(0.8, 'rgba(218, 165, 32, 0.9)');
+            grad.addColorStop(1, 'rgba(184, 134, 11, 0.6)');
+            ctx.shadowColor = 'rgba(255, 200, 0, 0.8)';
+            ctx.shadowBlur = 15; // Glowing/bleeding effect
+            ctx.lineWidth = 2.5 + Math.random() * 3.5; // Much thicker structural veins
+        } else if (isGoldBleed) {
+            // Soft gold bleeding into the surrounding white/dark vanes
+            grad.addColorStop(0, 'rgba(255, 220, 60, 0.8)');
+            grad.addColorStop(0.5, `rgba(${r},${g},${b},${a * 0.8})`);
+            grad.addColorStop(1, `rgba(${r},${g},${b},${a * 0.2})`);
+            ctx.shadowColor = 'rgba(218, 165, 32, 0.4)';
+            ctx.shadowBlur = 5;
+            ctx.lineWidth = 1.5 + Math.random() * 2.0;
+        } else {
+            const baseColor = `rgba(${r},${g},${b},${a})`;
+            grad.addColorStop(0, baseColor);
+            
+            // Tipping Logic
+            const topTipGlow = (t <= 0.18); // Top portion contains completely gold-washed rims
+            const randomEdgeGlow = (!topTipGlow && Math.random() > 0.88);
+            
+            if (!isStreak && (topTipGlow || randomEdgeGlow)) {
+                // Gold edge tapering softly backwards into the white core structure
+                const fadePoint = Math.max(0.2, 0.85 - Math.max(0, (0.18 - t)) * 3);
+                grad.addColorStop(fadePoint, baseColor);
+                grad.addColorStop(0.9, 'rgba(255, 215, 0, 0.85)');
+                grad.addColorStop(1, 'rgba(255, 240, 150, 0.95)');
+                if (topTipGlow) {
+                    ctx.shadowColor = 'rgba(255, 215, 0, 0.5)';
+                    ctx.shadowBlur = 8;
+                }
+            } else {
+                // Transparent softening at outer edge of standard white body structure
+                grad.addColorStop(1, `rgba(${r},${g},${b},${a * 0.25})`);
+            }
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(midX, y);
+        ctx.quadraticCurveTo(cpX, cpY, tipX, tipY);
+        
+        ctx.strokeStyle = grad;
+        // Stroke thickness varieties overlap naturally mimicking hundreds of actual vanes
+        ctx.stroke();
+    }
+  }
+
+  // Rachis (Central hard structural stem) - now oozing with bright glowing gold
+  const rachisGrad = ctx.createLinearGradient(midX - 12, topY, midX + 12, topY);
+  rachisGrad.addColorStop(0, 'rgba(180, 120, 10, 0.95)');   
+  rachisGrad.addColorStop(0.2, 'rgba(255, 215, 0, 1.0)'); 
+  rachisGrad.addColorStop(0.5, 'rgba(255, 255, 220, 1.0)'); // Glowing hot core
+  rachisGrad.addColorStop(0.8, 'rgba(218, 165, 32, 1.0)'); 
+  rachisGrad.addColorStop(1, 'rgba(100, 50, 0, 0.9)');      
+
+  ctx.shadowColor = 'rgba(255, 200, 0, 0.9)';
+  ctx.shadowBlur = 20; // Core emits a strong gold glow
+  ctx.fillStyle = rachisGrad;
+  ctx.beginPath();
+  // Draw the rigid tapering structure that bounds the feather core
+  ctx.moveTo(midX, topY - 14);
+  ctx.quadraticCurveTo(midX - 6, topY * 2, midX - 10, botY);
+  ctx.quadraticCurveTo(midX, botY + 25, midX + 10, botY);
+  ctx.quadraticCurveTo(midX + 6, topY * 2, midX, topY - 14);
+  ctx.fill();
+
+  // A tiny intensely bright interior line along the stem to enforce the rounded shape
+  ctx.shadowBlur = 5;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(midX - 1.5, topY);
+  ctx.lineTo(midX - 1.5, botY);
+  ctx.stroke();
+  
+  ctx.shadowBlur = 0; // Final cleanup constraint
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
+function createSmokeTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+
+  context.clearRect(0, 0, size, size);
+  for (let index = 0; index < 18; index++) {
+    const x = size * (0.2 + Math.random() * 0.6);
+    const y = size * (0.18 + Math.random() * 0.64);
+    const radius = size * (0.12 + Math.random() * 0.18);
+    const alpha = 0.04 + Math.random() * 0.07;
+    const puff = context.createRadialGradient(x, y, radius * 0.1, x, y, radius);
+    puff.addColorStop(0, `rgba(240,240,255,${alpha})`);
+    puff.addColorStop(0.5, `rgba(160,140,190,${alpha * 0.5})`);
+    puff.addColorStop(1, 'rgba(20,10,40,0)');
+    context.fillStyle = puff;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const featherTexture = createFeatherTexture();
+const glowTexture = createRadialTexture('rgba(255,245,220,0.95)', 'rgba(255,180,90,0)');
+const hazeTexture = createRadialTexture('rgba(220,220,255,0.45)', 'rgba(120,80,200,0)');
+const emberTexture = createRadialTexture('rgba(255,250,220,1)', 'rgba(255,120,0,0)');
+const smokeTexture = createSmokeTexture();
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.minDistance = 3;
+controls.maxDistance = 30;
+controls.target.set(0, 2.1, 0);
+
+// ─── Lights ─────────────────────────────────────────────
+const ambient = new THREE.AmbientLight(0xdccfff, 0.7);
+scene.add(ambient);
+
+const pointLight = new THREE.PointLight(0xffc27a, 3.4, 60);
+pointLight.position.set(4, 9, 6);
+scene.add(pointLight);
+
+const glowLight = new THREE.PointLight(0x88aaff, 2.1, 26);
+glowLight.position.set(0, 3.6, -1.5);
+scene.add(glowLight);
+
+const rimLight = new THREE.PointLight(0xfff0c8, 2.6, 40);
+rimLight.position.set(0, 6, -7);
+scene.add(rimLight);
+
+const fireLight = new THREE.PointLight(0xff8a2a, 2.8, 26);
+fireLight.position.set(0, 0.9, 1.6);
+scene.add(fireLight);
+
+// ─── Seraphim Group ─────────────────────────────────────
+const seraphim = new THREE.Group();
+scene.add(seraphim);
+seraphim.position.y = 0.35;
+seraphim.scale.setScalar(1.2);
+
+const atmosphereGeo = new THREE.SphereGeometry(2.2, 32, 32);
+const atmosphereMat = new THREE.MeshBasicMaterial({
+  color: 0xffd6aa,
+  transparent: true,
+  opacity: 0.08,
+  side: THREE.DoubleSide
+});
+const atmosphere = new THREE.Mesh(atmosphereGeo, atmosphereMat);
+atmosphere.position.y = 1.8;
+seraphim.add(atmosphere);
+
+const bodyGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTexture,
+  color: 0xffd6a0,
+  transparent: true,
+  opacity: 0.15, // Reduced for visibility
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+}));
+bodyGlow.position.set(0, 1.95, 0);
+bodyGlow.scale.set(4.8, 6.8, 1);
+seraphim.add(bodyGlow);
+
+const upperHaze = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: hazeTexture,
+  color: 0xd7cbff,
+  transparent: true,
+  opacity: 0.22,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+}));
+upperHaze.position.set(0, 3.1, -0.2);
+upperHaze.scale.set(5.6, 4.2, 1);
+seraphim.add(upperHaze);
+
+const haloGeo = new THREE.TorusGeometry(1.05, 0.08, 16, 64);
+const haloMat = new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.9 });
+const halo = new THREE.Mesh(haloGeo, haloMat);
+halo.position.y = 3.35;
+halo.rotation.x = Math.PI * 0.55;
+seraphim.add(halo);
+
+const lowerHaloGeo = new THREE.RingGeometry(1.5, 2.8, 64);
+const lowerHaloMat = new THREE.MeshBasicMaterial({
+  color: 0xfff2e5, // Matched directly to the wing color
+  transparent: true,
+  opacity: 0, // Making this completely invisible to remove the harsh geometric plane
+  side: THREE.DoubleSide
+});
+const lowerHalo = new THREE.Mesh(lowerHaloGeo, lowerHaloMat);
+lowerHalo.rotation.x = -Math.PI / 2;
+lowerHalo.position.y = -0.65;
+seraphim.add(lowerHalo);
+lowerHalo.visible = false; // Hide completely as it interrupts the wings
+
+// ─── Divine Light Core & God Rays ──────────────────────────────
+const divineCore = new THREE.Group();
+divineCore.position.y = 2.0; 
+seraphim.add(divineCore);
+
+// The shadowing bodily silhouette (void-like geometry intercepting the light)
+const shadowGroup = new THREE.Group();
+divineCore.add(shadowGroup);
+
+// Use soft gradient sprites to create a formless void silhouette, removing any hard geometric spheres
+const shadowMat = new THREE.SpriteMaterial({ 
+  map: glowTexture, // Built-in radial gradient provides a perfectly soft edge
+  color: 0x020108, 
+  transparent: true, 
+  opacity: 0.95,
+  depthWrite: false
+});
+
+const voidTorso = new THREE.Sprite(shadowMat);
+voidTorso.scale.set(2.8, 4.8, 1);
+voidTorso.position.set(0, 0.1, 0.65);
+shadowGroup.add(voidTorso);
+
+const voidHead = new THREE.Sprite(shadowMat);
+voidHead.scale.set(1.5, 1.5, 1);
+voidHead.position.set(0, 1.35, 0.65);
+shadowGroup.add(voidHead);
+
+// Intense nested glows pushed entirely behind the shadow figure for strong backlighting
+const innerGlow1 = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTexture, color: 0xffffff, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+innerGlow1.scale.set(7.0, 7.0, 1);
+innerGlow1.position.z = -2.5; // Backlit
+divineCore.add(innerGlow1);
+
+const innerGlow2 = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTexture, color: 0xffeebb, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+innerGlow2.scale.set(12.0, 12.0, 1);
+innerGlow2.position.z = -2.5; // Backlit
+divineCore.add(innerGlow2);
+
+// Volumetric Light Rays (God Rays) Canvas & Geometry
+const rayTextureCanvas = document.createElement('canvas');
+rayTextureCanvas.width = 128; rayTextureCanvas.height = 512;
+const rayCtx = rayTextureCanvas.getContext('2d');
+
+// Create base horizontal fade (soft edges) so they look like soft light, not harsh lines
+const rayHGrad = rayCtx.createLinearGradient(0, 0, 128, 0);
+rayHGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+rayHGrad.addColorStop(0.3, 'rgba(255, 255, 255, 0.4)');
+rayHGrad.addColorStop(0.5, 'rgba(255, 255, 255, 1)');
+rayHGrad.addColorStop(0.7, 'rgba(255, 255, 255, 0.4)');
+rayHGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+rayCtx.fillStyle = rayHGrad;
+rayCtx.fillRect(0, 0, 128, 512);
+
+// Multiply by vertical fade (bright center, trailing gently to dust)
+const rayVGrad = rayCtx.createLinearGradient(0, 0, 0, 512);
+rayVGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+rayVGrad.addColorStop(0.05, 'rgba(255, 255, 255, 1)');
+rayVGrad.addColorStop(0.4, 'rgba(255, 240, 210, 0.6)');
+rayVGrad.addColorStop(1, 'rgba(255, 200, 100, 0)');
+rayCtx.globalCompositeOperation = 'multiply';
+rayCtx.fillStyle = rayVGrad;
+rayCtx.fillRect(0, 0, 128, 512);
+rayCtx.globalCompositeOperation = 'source-over';
+
+const rayTex = new THREE.CanvasTexture(rayTextureCanvas);
+rayTex.colorSpace = THREE.SRGBColorSpace;
+
+// ─── God Ray Smoke Vortex ─────────────────────────────
+// Intertwining divine smoke that emits off the core into the rays
+const raySmokeGroup = new THREE.Group();
+const numRaySmoke = 85;
+
+for(let i=0; i<numRaySmoke; i++) {
+    const spriteMat = new THREE.SpriteMaterial({
+        map: smokeTexture,
+        color: i % 2 === 0 ? 0xfff0d4 : 0xffce99, // Golden & blinding white smoke
+        transparent: true,
+        opacity: 0.05 + Math.random() * 0.15,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+    });
+    const sprite = new THREE.Sprite(spriteMat);
+    const radius = 1.0 + Math.random() * 5.0;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(1 - 2 * Math.random());
+    
+    // Distribute fully spherically around the core
+    sprite.position.set(
+        radius * Math.sin(phi) * Math.cos(theta),
+        radius * Math.cos(phi),
+        radius * Math.sin(phi) * Math.sin(theta)
+    );
+    const scale = 3.5 + Math.random() * 8.5; // Massive expanding plumes
+    sprite.scale.set(scale, scale, 1);
+    
+    sprite.userData = {
+       baseScale: scale,
+       radius: radius,
+       phi: phi,
+       theta: theta,
+       driftSpeed: 0.2 + Math.random() * 0.6,
+       phaseOffset: Math.random() * Math.PI * 2
+    };
+    raySmokeGroup.add(sprite);
+}
+divineCore.add(raySmokeGroup);
+raySmokeGroup.position.z = -1.5;
+
+const raysGroup = new THREE.Group();
+const numRays = 180; // More numerous, but significantly thinner rays
+
+for (let i = 0; i < numRays; i++) {
+  const rayLen = 8 + Math.random() * 16;
+  const rayWidth = 0.15 + Math.random() * 0.35; // Dramatically narrowed width
+  
+  // Segmented drastically on the Y-axis so we can biologically undulate the vertices
+  const rayGeo = new THREE.PlaneGeometry(rayWidth, rayLen, 1, 16);
+  
+  // Cache original rigid X positions so we have a reliable baseline to apply sine waves against
+  const positions = rayGeo.attributes.position;
+  const baseXs = new Float32Array(positions.count);
+  for(let j=0; j<positions.count; j++) {
+    baseXs[j] = positions.getX(j);
+  }
+  rayGeo.setAttribute('baseX', new THREE.BufferAttribute(baseXs, 1));
+  
+  rayGeo.translate(0, rayLen / 2, 0); // pivot at base
+
+  const rayMatInstance = new THREE.MeshBasicMaterial({
+    map: rayTex,
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.15 + Math.random() * 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  const ray = new THREE.Mesh(rayGeo, rayMatInstance);
+  
+  // Spherical distribution
+  const phi = Math.acos(1 - 2 * Math.random());
+  const theta = Math.random() * Math.PI * 2;
+  
+  ray.rotation.y = theta;
+  ray.rotation.x = phi;
+  ray.rotation.z = (Math.random() - 0.5) * 1.5;
+
+  ray.userData = { 
+    pulseOffset: Math.random() * Math.PI * 2,
+    waveSpeed: 2.5 + Math.random() * 3.5, // How fast the ripple travels
+    waveFreq: 0.8 + Math.random() * 1.2   // How tight the sine coils are
+  };
+  raysGroup.add(ray);
+}
+divineCore.add(raysGroup);
+raysGroup.position.z = -2.5;
+
+// ─── Six Wings (pairs) ──────────────────────────────────
+// Helper to create a wing anchored at the back
+function createWing({
+  side = 1,
+  scale = 1,
+  color = 0xffffff,
+  featherCount = 8,
+  featherLength = 2.8,
+  featherWidth = 1.2,
+  spread = 1.8,
+  droop = 0.3,
+  depth = 0.3,
+  forwardArch = 0.28,
+  tipCurl = 0.18,
+  fanStart = 0.12,
+  fanEnd = 0.75,
+  pitch = Math.PI / 2.18,
+  wrap = 0
+} = {}) {
+  const group = new THREE.Group();
+
+  const numLayers = 3; // True layered density: Primaries, Secondaries, Coverts
+  
+  for (let layer = 0; layer < numLayers; layer++) {
+    // Layer 0 is longest (bottom/back), Layer 1 is middle, Layer 2 is short (coverts, front)
+    const layerScale = 1 - (layer * 0.35); 
+    const layerZOffset = layer * 0.005 * scale; // Microscopic Z gap avoiding z-fighting
+    const layerYOffset = layer * 0.02 * scale;  // Extremely tight grouping to fuse layers
+    const layerPitchOffset = layer * 0.002;     // Virtually flat against the primary base
+
+    // Massive density increase: triple the feathers per tier to sew horizontal gaps perfectly
+    const layerFeatherCount = Math.floor(featherCount * 2.8); 
+
+    for (let index = 0; index < layerFeatherCount; index++) {
+      const rawT = layerFeatherCount === 1 ? 0 : index / (layerFeatherCount - 1);
+      // Ease-out curve clusters more feathers toward the wing tips (t -> 1.0)
+      const t = 1 - Math.pow(1 - rawT, 1.5);
+      
+      const currentLength = featherLength * layerScale;
+      // Make the top coverts proportionally slightly wider to cover gaps naturally
+      const currentWidth = featherWidth * (0.8 + layerScale * 0.2); 
+
+      const featherGeo = new THREE.PlaneGeometry(
+        currentWidth * (1 - t * 0.12) * scale,
+        currentLength * (1 + t * 0.42) * scale,
+        8,
+        16
+      );
+      
+      const positions = featherGeo.attributes.position;
+
+      for (let vertex = 0; vertex < positions.count; vertex++) {
+        const x = positions.getX(vertex);
+        const y = positions.getY(vertex);
+        const normalizedY = (y / (currentLength * scale)) + 0.5;
+        const bend = Math.abs(y) / (1.8 * scale);
+        const tipCurve = Math.pow(Math.max(0, normalizedY), 2.6) * tipCurl * scale;
+        positions.setZ(vertex, Math.pow(Math.abs(x) / scale, 1.25) * 0.18 * scale + bend * 0.08 * scale + normalizedY * depth * 0.16 * scale + tipCurve);
+        positions.setX(vertex, x + Math.sin(normalizedY * Math.PI) * 0.12 * scale * side);
+      }
+
+      featherGeo.computeVertexNormals();
+
+      const featherMat = new THREE.MeshStandardMaterial({
+        color,
+        map: featherTexture,
+        alphaMap: featherTexture,
+        transparent: true,
+        // Soft alpha falloff across the spread so tips don't instantly vanish
+        opacity: Math.max(0.2, 0.98 - (t * 0.55) - (layer * 0.05)),
+        side: THREE.DoubleSide,
+        emissive: color,
+        emissiveIntensity: 0.14,
+        roughness: 0.86,
+        metalness: 0.02,
+        depthWrite: false
+      });
+
+      const feather = new THREE.Mesh(featherGeo, featherMat);
+      
+      // Jitter introduces organic, natural imperfection avoiding rigid machine-lines
+      const jitterY = (Math.random() - 0.5) * 0.01 * scale; // Crushed for solid mesh illusion
+      const jitterZ = (Math.random() - 0.5) * 0.005 * scale; // Crushed for solid mesh illusion
+      
+      const wrapT = Math.pow(t, 2.8); // Kick in sharply at the distal end
+
+      feather.position.set(
+        (side * (0.12 + t * spread) - side * wrapT * wrap * 1.5) * scale,
+        (0.3 + t * (currentLength * 0.78) - t * droop) * scale + layerYOffset + jitterY,
+        (-t * depth * scale + Math.pow(t, 1.35) * forwardArch * scale + wrapT * wrap * 1.2 * scale) + layerZOffset + jitterZ
+      );
+      
+      const rotX = pitch - t * 0.16 + layerPitchOffset;
+      const rotY = side * (0.12 + t * 0.24 + wrapT * wrap * 1.1);
+      const rotZ = side * (fanStart + (fanEnd - fanStart) * t);
+      
+      feather.rotation.set(rotX, rotY, rotZ);
+      
+      // Store original transformations for procedural flapping animation
+      feather.userData = {
+        t: t,
+        baseRotX: rotX,
+        baseRotY: rotY,
+        baseRotZ: rotZ
+      };
+
+      group.add(feather);
+    }
+  }
+
+  const wingGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture,
+    color,
+    transparent: true,
+    opacity: 0.26,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  wingGlow.position.set(side * spread * scale * 0.46, featherLength * scale * 0.92, -depth * scale * 0.45);
+  wingGlow.scale.set(3.2 * scale, 5.2 * scale, 1);
+  group.add(wingGlow);
+
+  return group;
+}
+
+const upperWingRootL = new THREE.Group();
+const upperWingRootR = new THREE.Group();
+const middleWingRootL = new THREE.Group();
+const middleWingRootR = new THREE.Group();
+const lowerWingRootL = new THREE.Group();
+const lowerWingRootR = new THREE.Group();
+
+upperWingRootL.position.set(-0.9, 3.5, 0.2); // pushed forward into positive Z
+upperWingRootR.position.set(0.9, 3.5, 0.2);  // pushed forward into positive Z
+middleWingRootL.position.set(-0.35, 1.8, 0.05);
+middleWingRootR.position.set(0.35, 1.8, 0.05);
+lowerWingRootL.position.set(-0.35, 1.2, 0.4);
+lowerWingRootR.position.set(0.35, 1.2, 0.4);
+
+const upperWingL = createWing({ side: -1, scale: 1.35, color: 0xfff2e5, featherCount: 26, featherLength: 3.9, featherWidth: 1.4, spread: 2.2, droop: -0.2, depth: 1.2, forwardArch: 2.8, tipCurl: 3.8, fanStart: 0.0, fanEnd: 1.35, pitch: 0.7, wrap: 2.5 });
+const upperWingR = createWing({ side: 1, scale: 1.35, color: 0xfff2e5, featherCount: 26, featherLength: 3.9, featherWidth: 1.4, spread: 2.2, droop: -0.2, depth: 1.2, forwardArch: 2.8, tipCurl: 3.8, fanStart: 0.0, fanEnd: 1.35, pitch: 0.7, wrap: 2.5 });
+const middleWingL = createWing({ side: -1, scale: 1.62, color: 0xffffff, featherCount: 10, featherLength: 3.15, featherWidth: 1.16, spread: 0.85, droop: 0.1, depth: 0.03, forwardArch: 0.05, tipCurl: 0.03, fanStart: 0.02, fanEnd: 0.2, pitch: 0.08 });
+const middleWingR = createWing({ side: 1, scale: 1.62, color: 0xffffff, featherCount: 10, featherLength: 3.15, featherWidth: 1.16, spread: 0.85, droop: 0.1, depth: 0.03, forwardArch: 0.05, tipCurl: 0.03, fanStart: 0.02, fanEnd: 0.2, pitch: 0.08 });
+const lowerWingL = createWing({ side: -1, scale: 1.42, color: 0xffefe6, featherCount: 10, featherLength: 3.1, featherWidth: 1.0, spread: 0.9, droop: 0.3, depth: 0.5, forwardArch: 1.35, tipCurl: 0.8, fanStart: 0.1, fanEnd: 0.6, pitch: 0.25 });
+const lowerWingR = createWing({ side: 1, scale: 1.42, color: 0xffefe6, featherCount: 10, featherLength: 3.1, featherWidth: 1.0, spread: 0.9, droop: 0.3, depth: 0.5, forwardArch: 1.35, tipCurl: 0.8, fanStart: 0.1, fanEnd: 0.6, pitch: 0.25 });
+
+upperWingL.traverse((child) => { child.renderOrder = 6; });
+upperWingR.traverse((child) => { child.renderOrder = 6; });
+
+upperWingRootL.add(upperWingL);
+upperWingRootR.add(upperWingR);
+middleWingRootL.add(middleWingL);
+middleWingRootR.add(middleWingR);
+lowerWingRootL.add(lowerWingL);
+lowerWingRootR.add(lowerWingR);
+
+seraphim.add(upperWingRootL, upperWingRootR, middleWingRootL, middleWingRootR, lowerWingRootL, lowerWingRootR);
+
+upperWingRootL.visible = true;
+upperWingRootR.visible = true;
+middleWingRootL.visible = true; 
+middleWingRootR.visible = true; 
+lowerWingRootL.visible = true; 
+lowerWingRootR.visible = true; 
+
+const upperWingBase = {
+  left: { x: 1.85, y: 1.35, z: 1.3 }, // Pitched back slightly so the bottom tips swing ~20% more positive Z
+  right: { x: 1.85, y: -1.35, z: -1.3 }
+};
+const middleWingBase = {
+  left: { x: 0.08, y: -0.05, z: 0.65 },
+  right: { x: 0.08, y: 0.05, z: -0.65 }
+};
+const lowerWingBase = {
+  left: { x: 0.15, y: 0.85, z: 2.65 },
+  right: { x: 0.15, y: -0.85, z: -2.65 }
+};
+
+upperWingRootL.rotation.set(upperWingBase.left.x, upperWingBase.left.y, upperWingBase.left.z);
+upperWingRootR.rotation.set(upperWingBase.right.x, upperWingBase.right.y, upperWingBase.right.z);
+middleWingRootL.rotation.set(middleWingBase.left.x, middleWingBase.left.y, middleWingBase.left.z);
+middleWingRootR.rotation.set(middleWingBase.right.x, middleWingBase.right.y, middleWingBase.right.z);
+lowerWingRootL.rotation.set(lowerWingBase.left.x, lowerWingBase.left.y, lowerWingBase.left.z);
+lowerWingRootR.rotation.set(lowerWingBase.right.x, lowerWingBase.right.y, lowerWingBase.right.z);
+
+const shoulderGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTexture,
+  color: 0xffe4bf,
+  transparent: true,
+  opacity: 0.28,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+}));
+shoulderGlow.position.set(0, 2.2, -0.25);
+shoulderGlow.scale.set(4.8, 3.2, 1);
+seraphim.add(shoulderGlow);
+
+// ─── Fire and smoke ─────────────────────────────────────
+const smokeLayer = new THREE.Group();
+scene.add(smokeLayer);
+
+const smokePlumes = [];
+const smokeConfigs = [
+  { x: -2.8, y: 1.2, z: -1.8, scale: 6.5, opacity: 0.18 },
+  { x: 2.6, y: 1.4, z: -1.4, scale: 6.1, opacity: 0.16 },
+  { x: 0, y: 4.8, z: -3.8, scale: 10.5, opacity: 0.13 },
+  { x: -1.2, y: 3.6, z: -2.8, scale: 8.8, opacity: 0.12 },
+  { x: 1.6, y: 3.4, z: -2.6, scale: 8.6, opacity: 0.11 },
+  { x: 0, y: 0.4, z: 1.8, scale: 5.8, opacity: 0.1 }
+];
+
+smokeConfigs.forEach((config, index) => {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: smokeTexture,
+    color: index < 2 ? 0xb9aecd : 0x9382ad,
+    transparent: true,
+    opacity: config.opacity,
+    depthWrite: false
+  }));
+  sprite.position.set(config.x, config.y, config.z);
+  sprite.scale.set(config.scale, config.scale * 0.72, 1);
+  smokeLayer.add(sprite);
+  smokePlumes.push({ sprite, baseY: config.y, baseScale: config.scale, drift: Math.random() * Math.PI * 2 });
+});
+
+const fireRing = new THREE.Group();
+seraphim.add(fireRing);
+fireRing.position.set(0, 1.4, 0.4); // Moved up to engulf the core
+
+const flameSprites = [];
+// Dramatically increased flame count for a roaring central inferno
+for (let index = 0; index < 45; index++) {
+  const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: emberTexture,
+    color: index % 3 === 0 ? 0xffeaaa : (index % 2 === 0 ? 0xffb347 : 0xff6a00), // Added white-hot variations to match light core
+    transparent: true,
+    opacity: 0.75,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+
+  // Disperse heavily around the new divine core epicenter
+  const angle = (index / 45) * Math.PI * 2 + (Math.random() * 0.2);
+  const radius = 0.5 + Math.random() * 1.8;
+  flame.position.set(Math.cos(angle) * radius, Math.random() * 0.8, Math.sin(angle) * radius - 0.2);
+  
+  // Make the flames wilder and larger
+  const baseScaleX = 1.2 + Math.random() * 1.5;
+  const baseScaleY = 2.5 + Math.random() * 2.5;
+  flame.scale.set(baseScaleX, baseScaleY, 1);
+  
+  fireRing.add(flame);
+  flameSprites.push({ 
+    flame, 
+    angle, 
+    radius, 
+    offset: Math.random() * Math.PI * 2,
+    baseX: baseScaleX,
+    baseY: baseScaleY
+  });
+}
+
+// ─── Celestial background ───────────────────────────────
+const starsCount = 500;
+const starGeo = new THREE.BufferGeometry();
+const starPositions = new Float32Array(starsCount * 3);
+
+for (let i = 0; i < starsCount; i++) {
+  const radius = 28 + Math.random() * 42;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(1 - 2 * Math.random());
+
+  starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+  starPositions[i * 3 + 1] = radius * Math.cos(phi) * 0.65;
+  starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+}
+
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+
+const stars = new THREE.Points(
+  starGeo,
+  new THREE.PointsMaterial({
+    color: 0xe3dcff,
+    size: 0.18,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  })
+);
+scene.add(stars);
+
+// ─── Simple fire particles ──────────────────────────────
+const particles = new THREE.Group();
+seraphim.add(particles);
+particles.position.y = 1.4; // Center particles over the core
+
+const particleCount = 350;
+const particleGeo = new THREE.BufferGeometry();
+const positions = new Float32Array(particleCount * 3);
+const colors = new Float32Array(particleCount * 3);
+const sizes = new Float32Array(particleCount);
+
+for (let i = 0; i < particleCount; i++) {
+  // Spawn in a much larger, wilder spherical volume around the core
+  const radius = Math.random() * 2.5;
+  const theta = Math.random() * Math.PI * 2;
+  const yOffset = (Math.random() - 0.2) * 4;
+
+  positions[i*3]   = Math.cos(theta) * radius;
+  positions[i*3+1] = yOffset;
+  positions[i*3+2] = Math.sin(theta) * radius;
+
+  // Make core particles burn hot white/yellow before turning orange
+  const hue = Math.random();
+  colors[i*3]   = 1;
+  colors[i*3+1] = hue < 0.3 ? 0.9 : (hue < 0.7 ? 0.6 : 0.3);
+  colors[i*3+2] = hue < 0.2 ? 0.8 : 0.1;
+
+  sizes[i] = 1.2 + Math.random() * 2.5;
+}
+
+particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+particleGeo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+const particleMat = new THREE.PointsMaterial({
+  vertexColors: true,
+  size: 0.8, // Slightly bigger individual fire motes
+  transparent: true,
+  opacity: 0.95,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+
+const fireParticles = new THREE.Points(particleGeo, particleMat);
+particles.add(fireParticles);
+
+const emberCount = 450;
+const emberGeo = new THREE.BufferGeometry();
+const emberPositions = new Float32Array(emberCount * 3);
+const emberColors = new Float32Array(emberCount * 3);
+const emberData = [];
+
+for (let i = 0; i < emberCount; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 0.2 + Math.random() * 2.8; 
+  const height = Math.random() * 6.5; // Embers shoot way higher up the wings now
+  emberPositions[i * 3] = Math.cos(angle) * radius;
+  emberPositions[i * 3 + 1] = height - 1.0;
+  emberPositions[i * 3 + 2] = Math.sin(angle) * radius;
+  
+  // High variance in ember temperature
+  const temp = Math.random();
+  emberColors[i * 3] = 1;
+  emberColors[i * 3 + 1] = temp > 0.8 ? 0.9 : (0.35 + Math.random() * 0.4);
+  emberColors[i * 3 + 2] = temp > 0.9 ? 0.8 : (0.05 + Math.random() * 0.1);
+  
+  emberData.push({ 
+    angle, 
+    radius, 
+    speed: 0.35 + Math.random() * 0.65, 
+    offset: Math.random() * Math.PI * 2, 
+    height 
+  });
+}
+
+emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
+emberGeo.setAttribute('color', new THREE.BufferAttribute(emberColors, 3));
+
+const embers = new THREE.Points(
+  emberGeo,
+  new THREE.PointsMaterial({
+    map: emberTexture,
+    vertexColors: true,
+    size: 0.28,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  })
+);
+particles.add(embers);
+
+const hazeCount = 40;
+const hazeGeo = new THREE.BufferGeometry();
+const hazePositions = new Float32Array(hazeCount * 3);
+const hazeSizes = new Float32Array(hazeCount);
+
+for (let i = 0; i < hazeCount; i++) {
+  hazePositions[i * 3] = (Math.random() - 0.5) * 6;
+  hazePositions[i * 3 + 1] = Math.random() * 5.4 - 0.3;
+  hazePositions[i * 3 + 2] = (Math.random() - 0.5) * 4.5 - 2.2;
+  hazeSizes[i] = 1.5 + Math.random() * 2.8;
+}
+
+hazeGeo.setAttribute('position', new THREE.BufferAttribute(hazePositions, 3));
+hazeGeo.setAttribute('size', new THREE.BufferAttribute(hazeSizes, 1));
+
+const hazeParticles = new THREE.Points(
+  hazeGeo,
+  new THREE.PointsMaterial({
+    map: hazeTexture,
+    color: 0xdccaff,
+    size: 2.6,
+    transparent: true,
+    opacity: 0.12,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  })
+);
+scene.add(hazeParticles);
+
+// ─── Audio (ambient chant pad) ──────────────────────────
+let audioContext;
+let masterGain;
+let chantNodes = [];
+let isPlaying = false;
+let chantEnergy = 0;
+
+function createVoice(frequency, type, baseGain, stereoPan) {
+  const oscillator = audioContext.createOscillator();
+  const voiceGain = audioContext.createGain();
+  const filter = audioContext.createBiquadFilter();
+  const panNode = audioContext.createStereoPanner();
+  const tremoloOscillator = audioContext.createOscillator();
+  const tremoloGain = audioContext.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.value = frequency;
+
+  filter.type = 'lowpass';
+  filter.frequency.value = 900;
+  filter.Q.value = 0.7;
+
+  voiceGain.gain.value = 0.0001;
+  panNode.pan.value = stereoPan;
+
+  tremoloOscillator.type = 'sine';
+  tremoloOscillator.frequency.value = 0.18 + Math.random() * 0.12;
+  tremoloGain.gain.value = baseGain * 0.35;
+
+  tremoloOscillator.connect(tremoloGain);
+  tremoloGain.connect(voiceGain.gain);
+
+  oscillator.connect(filter);
+  filter.connect(voiceGain);
+  voiceGain.connect(panNode);
+  panNode.connect(masterGain);
+
+  oscillator.start();
+  tremoloOscillator.start();
+
+  return { oscillator, voiceGain, tremoloOscillator, baseGain };
+}
+
+function ensureAudio() {
+  if (audioContext) {
+    return;
+  }
+
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  audioContext = new AudioContextClass();
+  masterGain = audioContext.createGain();
+  masterGain.gain.value = 0.0001;
+  masterGain.connect(audioContext.destination);
+
+  chantNodes = [
+    createVoice(196.0, 'sine', 0.05, -0.35),
+    createVoice(246.94, 'triangle', 0.04, 0.35),
+    createVoice(293.66, 'sine', 0.035, -0.15),
+    createVoice(392.0, 'triangle', 0.03, 0.2)
+  ];
+}
+
+async function startChant() {
+  ensureAudio();
+
+  if (audioContext.state === 'suspended') {
+    await audioContext.resume();
+  }
+
+  const now = audioContext.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setValueAtTime(masterGain.gain.value, now);
+  masterGain.gain.linearRampToValueAtTime(0.16, now + 2.5);
+
+  chantNodes.forEach((node, index) => {
+    node.voiceGain.gain.cancelScheduledValues(now);
+    node.voiceGain.gain.setValueAtTime(0.0001, now);
+    node.voiceGain.gain.linearRampToValueAtTime(node.baseGain, now + 1.8 + index * 0.2);
+  });
+
+  isPlaying = true;
+}
+
+function stopChant() {
+  if (!audioContext || !masterGain) {
+    isPlaying = false;
+    return;
+  }
+
+  const now = audioContext.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setValueAtTime(masterGain.gain.value, now);
+  masterGain.gain.linearRampToValueAtTime(0.0001, now + 1.4);
+
+  chantNodes.forEach((node) => {
+    node.voiceGain.gain.cancelScheduledValues(now);
+    node.voiceGain.gain.setValueAtTime(node.voiceGain.gain.value, now);
+    node.voiceGain.gain.linearRampToValueAtTime(0.0001, now + 1.2);
+  });
+
+  isPlaying = false;
+}
+
+document.getElementById('controls').addEventListener('click', async () => {
+  if (isPlaying) {
+    stopChant();
+    document.getElementById('controls').textContent = "Play Chant + Animation";
+  } else {
+    try {
+      await startChant();
+      document.getElementById('controls').textContent = "Pause Chant";
+    } catch (error) {
+      console.error('Audio start failed:', error);
+      alert('Audio could not start in this browser session.');
+    }
+  }
+});
+
+// ─── Animation Loop ─────────────────────────────────────
+let time = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  time += 0.016;
+  chantEnergy += ((isPlaying ? 1 : 0) - chantEnergy) * 0.03;
+  const emberPositions = embers.geometry.attributes.position.array;
+
+  // Hover / gentle bob
+  seraphim.position.y = Math.sin(time * (1.2 + chantEnergy * 0.4)) * (0.4 + chantEnergy * 0.18);
+  seraphim.rotation.y = 0;
+  halo.rotation.z += 0.002 + chantEnergy * 0.003;
+  atmosphere.scale.setScalar(1 + Math.sin(time * 1.7) * 0.03 + chantEnergy * 0.06);
+  lowerHalo.scale.setScalar(1 + Math.sin(time * 1.2 + 0.5) * 0.04 + chantEnergy * 0.08);
+  bodyGlow.material.opacity = 0.15 + Math.sin(time * 2.1) * 0.02; // Reduced
+  upperHaze.material.opacity = 0.18 + Math.sin(time * 1.3) * 0.04 + chantEnergy * 0.1;
+  shoulderGlow.material.opacity = 0.24 + Math.sin(time * 2.2) * 0.04 + chantEnergy * 0.08;
+
+  // Wing hierarchy: middle pair flies, upper covers face, lower covers feet
+  const flapSpeed = 4.2 + chantEnergy * 3;
+  const flapTime = time * flapSpeed;
+  
+  // Truncated biological flap: sharp downstroke, resting/floating upstroke
+  const flapBase = Math.sin(flapTime) - 0.35 * Math.sin(flapTime * 2); 
+  const flapAmp = 0.35 + chantEnergy * 0.2;
+
+  middleWingRootL.rotation.set(
+    middleWingBase.left.x + flapBase * flapAmp * 0.25,
+    middleWingBase.left.y + flapBase * flapAmp * 0.9,
+    middleWingBase.left.z - flapBase * flapAmp * 0.4
+  );
+  middleWingRootR.rotation.set(
+    middleWingBase.right.x + flapBase * flapAmp * 0.25,
+    middleWingBase.right.y - flapBase * flapAmp * 0.9,
+    middleWingBase.right.z + flapBase * flapAmp * 0.4
+  );
+
+  // Propagate a whipping motion down the feathers for larger tip movements
+  [middleWingL, middleWingR].forEach((wing, index) => {
+    const sideMult = index === 0 ? -1 : 1;
+    wing.children.forEach(feather => {
+      if (!feather.userData || feather.userData.t === undefined) return;
+      const t = feather.userData.t;
+      
+      // Phase delay grows towards the wing tip, creating a trailing whip effect
+      const delay = t * 1.5; 
+      const whipPhase = flapTime - delay;
+      
+      // Tips flex dramatically on the beat, roots stay rigid
+      const whipFlex = (Math.sin(whipPhase) - 0.3 * Math.sin(whipPhase * 2)) * Math.pow(t, 2.0) * (0.5 + chantEnergy * 0.3);
+
+      feather.rotation.z = feather.userData.baseRotZ + (sideMult * whipFlex * 0.9);
+      feather.rotation.x = feather.userData.baseRotX + (whipFlex * 0.4); 
+    });
+  });
+
+  const upperCover = Math.sin(time * 1.35) * 0.045;
+  const upperLift = 0.11 + chantEnergy * 0.04;
+  const upperCurl = 0.13 + chantEnergy * 0.04;
+  upperWingRootL.rotation.set(
+    upperWingBase.left.x + upperLift + upperCover,
+    upperWingBase.left.y + 0.025 * Math.sin(time * 0.9),
+    upperWingBase.left.z + upperCurl
+  );
+  upperWingRootR.rotation.set(
+    upperWingBase.right.x + upperLift + upperCover,
+    upperWingBase.right.y - 0.025 * Math.sin(time * 0.9),
+    upperWingBase.right.z - upperCurl
+  );
+
+  const lowerFold = Math.sin(time * 1.1 + 0.4) * 0.04;
+  lowerWingRootL.rotation.set(
+    lowerWingBase.left.x + lowerFold,
+    lowerWingBase.left.y + 0.05 * Math.sin(time * 1.3),
+    lowerWingBase.left.z - 0.05 * Math.sin(time * 1.1)
+  );
+  lowerWingRootR.rotation.set(
+    lowerWingBase.right.x + lowerFold,
+    lowerWingBase.right.y - 0.05 * Math.sin(time * 1.3),
+    lowerWingBase.right.z + 0.05 * Math.sin(time * 1.1)
+  );
+
+  smokePlumes.forEach((plume, index) => {
+    plume.sprite.position.y = plume.baseY + Math.sin(time * (0.22 + index * 0.03) + plume.drift) * 0.28;
+    plume.sprite.position.x += Math.sin(time * 0.08 + plume.drift) * 0.0009;
+    plume.sprite.material.opacity = 0.08 + Math.sin(time * 0.35 + plume.drift) * 0.025 + (index < 2 ? 0.08 : 0.03) + chantEnergy * 0.05;
+    plume.sprite.scale.setScalar(plume.baseScale * (1 + Math.sin(time * 0.26 + plume.drift) * 0.05 + chantEnergy * 0.04));
+    plume.sprite.material.rotation += 0.0006 * (index % 2 === 0 ? 1 : -1);
+  });
+
+  flameSprites.forEach((entry, index) => {
+    const flicker = Math.sin(time * (5.5 + index * 0.24) + entry.offset);
+    entry.flame.position.x = Math.cos(entry.angle + time * 0.8) * entry.radius;
+    entry.flame.position.z = Math.sin(entry.angle + time * 0.8) * entry.radius;
+    entry.flame.position.y = Math.abs(flicker) * (0.8 + chantEnergy * 0.6);
+    entry.flame.scale.set(entry.baseX + Math.abs(flicker) * 0.6, entry.baseY + Math.abs(flicker) * 1.8 + chantEnergy * 0.5, 1);
+    entry.flame.material.opacity = 0.55 + Math.abs(flicker) * 0.35 + chantEnergy * 0.15;
+  });
+
+  emberData.forEach((ember, index) => {
+    const stride = index * 3;
+    const lift = (time * ember.speed + ember.offset) % 1;
+    // Embers spiral outward as they rise into the God Rays
+    const swirlAngle = ember.angle + time * 1.2 + lift * 2.5; 
+    const swirlRadius = ember.radius * (0.2 + lift * 1.8);
+    emberPositions[stride] = Math.cos(swirlAngle) * swirlRadius;
+    emberPositions[stride + 1] = -0.5 + ember.height * lift + Math.sin(time * 2.4 + ember.offset) * 0.1;
+    emberPositions[stride + 2] = Math.sin(swirlAngle) * swirlRadius;
+  });
+  embers.geometry.attributes.position.needsUpdate = true;
+
+  // Fire dance
+  particles.rotation.y += 0.002 + chantEnergy * 0.01;
+  stars.rotation.y += 0.00025;
+  stars.rotation.x = Math.sin(time * 0.08) * 0.08;
+  hazeParticles.rotation.y -= 0.0008;
+  hazeParticles.position.y = Math.sin(time * 0.3) * 0.15;
+  fireParticles.material.opacity = 0.78 + Math.sin(time * (8 + chantEnergy * 6)) * 0.22 + chantEnergy * 0.12;
+  fireParticles.material.size = 0.6 + chantEnergy * 0.16;
+  embers.material.opacity = 0.8 + Math.sin(time * 7.5) * 0.12 + chantEnergy * 0.1;
+  
+  // Divine light core dynamic intensity
+  const pulse = Math.sin(time * 2.5) * 0.08;
+  innerGlow1.material.opacity = 0.8 + pulse + chantEnergy * 0.2;
+  innerGlow2.material.opacity = 0.6 + pulse + chantEnergy * 0.3;
+  
+  // Shadow body gentle breathing/swaying
+  shadowGroup.position.y = Math.sin(time * 1.5) * 0.03;
+  shadowGroup.scale.setScalar(1.0 + pulse * 0.05);
+  
+  // Rotate and breathe volumetric rays seamlessly
+  raysGroup.rotation.y += 0.001 + chantEnergy * 0.004;
+  raysGroup.rotation.z -= 0.0005 + chantEnergy * 0.002;
+  
+  raysGroup.children.forEach(ray => {
+    // Individual ray pulsating (removed X widening to stop the "bar graph" look)
+    const throb = Math.sin(time * 3 + ray.userData.pulseOffset) * 0.15 + 0.9;
+    ray.scale.y = throb + chantEnergy * 0.4;
+
+    // Apply biological/ethereal sine wave deformation to the actual primitive vertices
+    const positions = ray.geometry.attributes.position;
+    const baseXs = ray.geometry.attributes.baseX.array;
+    
+    for (let j = 0; j < positions.count; j++) {
+      // Get the current height of exactly this vertex (from 0 at base to rayLen at tip)
+      const locY = positions.getY(j);
+      
+      // Calculate a rippling sine wave matching time and distance down the ray
+      const wave = Math.sin(locY * ray.userData.waveFreq - time * ray.userData.waveSpeed + ray.userData.pulseOffset);
+      
+      // The wave magnitude increases linearly as you move further from the core (locY)
+      const deformation = wave * locY * (0.012 + chantEnergy * 0.02);
+      
+      positions.setX(j, baseXs[j] + deformation);
+    }
+    positions.needsUpdate = true;
+  });
+
+  // God Ray smoke animation (vortex spin and fade)
+  raySmokeGroup.rotation.y += 0.002 + chantEnergy * 0.005;
+  raySmokeGroup.rotation.z += 0.001;
+  raySmokeGroup.children.forEach(plume => {
+    const pulse = Math.sin(time * plume.userData.driftSpeed + plume.userData.phaseOffset);
+    // Expand and contract scales fluidly
+    const scale = plume.userData.baseScale * (1.0 + pulse * 0.25 + chantEnergy * 0.4);
+    plume.scale.set(scale, scale, 1);
+    plume.material.opacity = 0.05 + Math.abs(pulse) * 0.12 + chantEnergy * 0.1;
+    plume.material.rotation += (plume.userData.driftSpeed * 0.005);
+  });
+
+  glowLight.intensity = 1.5 + chantEnergy * 1.1;
+  rimLight.intensity = 2.6 + chantEnergy * 0.8;
+  fireLight.intensity = 2.8 + Math.sin(time * 6.2) * 0.35 + chantEnergy * 1.1;
+  fireLight.position.y = 0.9 + Math.sin(time * 1.8) * 0.12;
+  halo.material.opacity = 0.82 + Math.sin(time * 2.4) * 0.08 + chantEnergy * 0.08;
+  lowerHalo.material.opacity = 0.18 + Math.sin(time * 2.2) * 0.05 + chantEnergy * 0.08;
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// Resize handler
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
